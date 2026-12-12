@@ -1,0 +1,95 @@
+@import url("file://{{base_css}}");
+
+/* ==========================================================================
+   LiquidGlass shell theme v2 for GNOME 50 (Ubuntu 26.04)
+   --------------------------------------------------------------------------
+   Base: MacTahoe-Dark (vinceliuice/MacTahoe-gtk-theme), imported above.
+   Glass: drawn by the Liquid Glass extension (ryohsuke1231/liquid-glass) on
+   the top bar pill, dock, menus, Quick Settings, notifications and OSDs.
+
+   So this layer stays THIN: it must not paint backgrounds on the surfaces the
+   extension turns into glass, or the glass would sit under an opaque fill.
+   It only adds the few DESIGN.md details MacTahoe and the extension don't.
+
+   The Yaru-based v1 of this file is kept as gnome-shell.yaru-v1.src.css.
+   ========================================================================== */
+
+
+/* ---------- 1. Type ------------------------------------------------------ */
+
+stage {
+  font-family: {{font}};
+}
+
+#panel .clock-display {
+  font-weight: 800;
+}
+
+
+/* ---------- 2. Calendar: today in red (DESIGN.md) ------------------------ */
+
+.calendar .calendar-day.calendar-today,
+.calendar .calendar-day.calendar-today:hover,
+.calendar .calendar-day.calendar-today:focus {
+  background-color: {{today}};
+  color: #ffffff !important;
+  font-weight: 800;
+}
+
+
+/* ---------- 3. Switches: green when on (liquid-glass-switch) ------------- */
+
+.toggle-switch:checked {
+  background: {{accent}};
+}
+
+
+/* ---------- 4. Dock (left): float off the screen edge -------------------
+   ubuntu-dock's stylesheet loads after the theme, hence !important.
+   The glass itself is the extension's; only spacing and tooltip here. */
+
+#dashtodockContainer.left #dash {
+  margin-left: {{dock_gap}} !important;
+}
+
+#dashtodockContainer.left #dash .dash-background,
+#dashtodockContainer.left.shrink #dash .dash-background {
+  border-radius: {{r_dock}} !important;
+  spacing: 8px !important;
+}
+
+.dash-label {
+  border-radius: {{r_item}};
+  padding: 7px 14px;
+  font-weight: 700;
+}
+
+
+/* ---------- 5. Quick Settings text: readable on the glass ----------------
+   Dark mode: white (the glass behind is smoked by the switch service).
+   Light mode: near-black on the bright frost. */
+
+.quick-toggle,
+.quick-toggle .quick-toggle-title,
+.quick-toggle .quick-toggle-subtitle,
+.quick-toggle StIcon,
+.quick-toggle-menu-button StIcon,
+.quick-settings .icon-button,
+.quick-settings .icon-button StIcon,
+.quick-slider StIcon,
+.quick-settings-system-item StLabel,
+.quick-settings-system-item StIcon {
+  color: {{qs_text}};
+}
+
+.quick-toggle .quick-toggle-subtitle {
+  color: {{qs_text_2}};
+}
+
+/* "on" tiles are white in both modes: keep their text dark */
+.quick-toggle:checked,
+.quick-toggle:checked .quick-toggle-title,
+.quick-toggle:checked .quick-toggle-subtitle,
+.quick-toggle:checked StIcon {
+  color: #1d1d1f;
+}

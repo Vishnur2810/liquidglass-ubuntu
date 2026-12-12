@@ -1,0 +1,81 @@
+#!/usr/bin/env python3
+"""Follow GNOME's light/dark switch (Quick Settings > Dark Style) and swap
+the LiquidGlass shell theme, GTK3 theme and GTK4/libadwaita theme with it.
+Runs as the user service liquidglass-scheme.service. `--once` applies and exits."""
+import os, sys
+from gi.repository import Gio, GLib
+
+HOME = os.path.expanduser('~')
+THEMES = {   # color-scheme -> (shell theme, gtk3 theme, gtk4 css file)
+    'dark':  ('LiquidGlass',       'MacTahoe-Dark',  'gtk-Dark.css'),
+    'light': ('LiquidGlass-Light', 'MacTahoe-Light', 'gtk-Light.css'),
+}
+# Liquid Glass look per mode. Dark = clear glass (extension defaults).
+# Light = bright white frost with dark text, like the v3 mockup's light mode.
+LG_SURFACES = ['top-bar', 'dock', 'menu', 'panel-menu', 'quick-settings', 'notification', 'osd', 'launcher']
+LG_PROFILE = {
+    'dark': {
+        'color': {'dock': '#000000', 'quick-settings': '#000000'},   # smoked glass so white text reads well
+        'tint': {'top-bar': .22, 'dock': .16, 'menu': .20, 'panel-menu': .50, 'quick-settings': .34,
+                 'notification': .36, 'osd': .12, 'launcher': .50},
+        'brightness': 1.0, 'saturation': 1.5, 'text': 'auto',
+    },
+    'light': {
+        'tint': {'top-bar': .40, 'dock': .36, 'menu': .62, 'panel-menu': .66, 'quick-settings': .58,
+                 'notification': .74, 'osd': .52, 'launcher': .62},
+        'brightness': 1.06, 'saturation': 1.6, 'text': 'dark',
+    },
+}
+iface = Gio.Settings.new('org.gnome.desktop.interface')
+def apply_lg(mode):
+    if not lg:
+        return
+    prof = LG_PROFILE[mode]; keys = set(lg.props.settings_schema.list_keys())
+    for sfc in LG_SURFACES:
+        for key, val, kind in ((f'{sfc}-tint-color', prof.get('color', {}).get(sfc, '#ffffff'), 's'), (f'{sfc}-tint-strength', prof['tint'][sfc], 'd'),
+                               (f'{sfc}-brightness', prof['brightness'], 'd'), (f'{sfc}-saturation', prof['saturation'], 'd'),
+                               (f'{sfc}-adaptive-text-preference', prof['text'], 's')):
+            if key in keys:
+                (lg.set_string if kind == 's' else lg.set_double)(key, val)
+def _ext_settings(uuid, schema_id):
+    """Settings of an extension whose schema may live in its own folder (user or system install)."""
+    default = Gio.SettingsSchemaSource.get_default()
+    if default.lookup(schema_id, True):
+        return Gio.Settings.new(schema_id)
+    for base in (f'{HOME}/.local/share/gnome-shell/extensions', '/usr/share/gnome-shell/extensions'):
+        d = f'{base}/{uuid}/schemas'
+        if os.path.isdir(d):
+            src = Gio.SettingsSchemaSource.new_from_directory(d, default, False)
+            sch = src.lookup(schema_id, False)
+            if sch:
+                return Gio.Settings.new_full(sch, None, None)
+    return None
+
+utheme = _ext_settings('user-theme@gnome-shell-extensions.gcampax.github.com', 'org.gnome.shell.extensions.user-theme')
+lg = _ext_settings('liquid-glass@thinkingcoding1231.gmail.com', 'org.gnome.shell.extensions.liquid-glass@thinkingcoding1231.gmail.com')
+
+def apply(*_):
+    mode = 'dark' if iface.get_string('color-scheme') == 'prefer-dark' else 'light'
+    shell, gtk3, gtk4 = THEMES[mode]
+    if utheme is None:
+        print('User Themes extension not found', flush=True)
+    elif utheme.get_string('name') != shell:
+        utheme.set_string('name', shell)
+    else:                                   # same name: force a reload (e.g. after a rebuild)
+        utheme.set_string('name', ''); utheme.set_string('name', shell)
+    if iface.get_string('gtk-theme') != gtk3:
+        iface.set_string('gtk-theme', gtk3)
+    link, target = f'{HOME}/.config/gtk-4.0/gtk.css', f'{HOME}/.config/gtk-4.0/{gtk4}'
+    if os.path.exists(target) and (not os.path.islink(link) or os.readlink(link) != target):
+        tmp = link + '.lg-tmp'
+        if os.path.lexists(tmp): os.remove(tmp)
+        os.symlink(target, tmp); os.replace(tmp, link)
+    apply_lg(mode)
+    Gio.Settings.sync()
+    print(f'applied {mode}: shell={shell} gtk3={gtk3} gtk4={gtk4}', flush=True)
+
+apply()
+if '--once' in sys.argv:
+    sys.exit(0)
+iface.connect('changed::color-scheme', apply)
+GLib.MainLoop().run()

@@ -1,0 +1,11 @@
+[Unit]
+Description=LiquidGlass: follow GNOME light/dark switch (shell + GTK themes)
+PartOf=graphical-session.target
+After=graphical-session.target
+
+[Service]
+ExecStart=%h/.local/bin/liquidglass-scheme
+Restart=on-failure
+
+[Install]
+WantedBy=graphical-session.target
